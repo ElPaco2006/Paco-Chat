@@ -7,7 +7,7 @@ ON SCHEMA public TO public;
 CREATE TABLE Users
 (
     user_id  UUID PRIMARY KEY DEFAULT uuidv4(),
-    username TEXT NOT NULL,
+    username TEXT UNIQUE NOT NULL,
     password TEXT NOT NULL
 );
 
@@ -121,3 +121,14 @@ VALUES (9999, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id F
 
 -- Chat is inserted automatically
 -- Also default member is added
+
+INSERT INTO Messages (content, user_id, chat_id)
+SELECT
+    'Hello, World!',
+    u.user_id,
+    c.chat_id
+FROM Users u
+         JOIN Accounts a ON a.user_id = u.user_id
+         JOIN Chats c ON c.account_id = a.account_id
+WHERE u.username = 'paco'
+  AND a.name = 'Personal';

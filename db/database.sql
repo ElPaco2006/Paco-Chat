@@ -23,7 +23,7 @@ CREATE TABLE Movements
     movement_id UUID PRIMARY KEY DEFAULT uuidv7(),
     account_id UUID REFERENCES Account (account_id),
     amount NUMERIC NOT NULL,
-    created_at TIMESTAMPZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
     
 CREATE TABLE Chats
@@ -42,7 +42,10 @@ CREATE TABLE ChatMembers
 CREATE TABLE Messages
 (
     message_id UUID PRIMARY KEY DEFAULT uuidv7(),
-    member_id UUID UUID REFERENCES ChatMembers (member_id),
+    chat_id UUID NOT NULL,
+    user_id UUID NOT NULL,
     content TEXT,
-    created_at TIMESTAMPZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+
+    FOREIGN KEY (chat_id, user_id) REFERENCES ChatMembers (chat_id, user_id)
 );

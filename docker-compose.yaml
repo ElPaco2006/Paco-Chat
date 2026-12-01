@@ -7,6 +7,6 @@ services:
       POSTGRES_USER: paco
       POSTGRES_PASSWORD: elpapu31    
     volumes:
-      - ./database/database.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./db/database.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
       - "5432:5432"

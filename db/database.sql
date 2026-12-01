@@ -52,6 +52,52 @@ CREATE TABLE Messages
 );
 
 
+CREATE FUNCTION updateAccountBalance()
+    RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        UPDATE Accounts
+        SET balance = balance + NEW.amount
+        WHERE account_id = NEW.account_id;
+        RETURN NEW;
+
+    ELSIF TG_OP = 'DELETE' THEN
+        UPDATE Accounts
+        SET balance = balance - OLD.amount
+        WHERE account_id = OLD.account_id;
+        RETURN OLD;
+
+    ELSIF TG_OP = 'UPDATE' THEN
+        UPDATE Accounts
+        SET balance = balance + NEW.amount - OLD.amount
+        WHERE account_id = OLD.account_id;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER triggerUpdateAccountBalance
+    AFTER INSERT OR UPDATE OR DELETE
+    ON Movements
+    FOR EACH ROW
+EXECUTE FUNCTION updateAccountBalance();
+
+
+CREATE FUNCTION createAccountChat()
+    RETURNS TRIGGER AS $$
+DECLARE
+    chat UUID;
+BEGIN
+    INSERT INTO Chats (account_id) VALUES (NEW.account_id)
+                                   RETURNING chat_id into chat;
+
+    INSERT INTO ChatMembers (chat_id, user_id)
+    VALUES (chat, NEW.user_id);
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER triggerCreateAccountChat AFTER INSERT ON Accounts FOR EACH ROW EXECUTE FUNCTION createAccountChat();
 
 INSERT INTO Users (username, password)
 VALUES ('admin', 'admin'),

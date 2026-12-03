@@ -51,6 +51,20 @@ CREATE TABLE Messages
     FOREIGN KEY (chat_id, user_id) REFERENCES ChatMembers (chat_id, user_id)
 );
 
+CREATE FUNCTION createDefaultAccount()
+    RETURNS TRIGGER AS $$
+DECLARE
+    chat UUID;
+BEGIN
+    INSERT INTO Accounts (user_id, name)
+    VALUES (NEW.user_id, 'Default');
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER triggerCreateDefaultAccount AFTER INSERT ON Users FOR EACH ROW EXECUTE FUNCTION createDefaultAccount();
+
+
 
 CREATE FUNCTION updateAccountBalance()
     RETURNS TRIGGER AS $$
@@ -106,17 +120,13 @@ VALUES ('admin', 'admin'),
        ('paco', 'password');
 
 INSERT INTO Accounts (name, user_id)
-VALUES ('Personal', (SELECT user_id FROM Users WHERE username = 'admin')),
-       ('Personal', (SELECT user_id FROM Users WHERE username = 'user')),
-       ('Personal', (SELECT user_id FROM Users WHERE username = 'juan_perez')),
-       ('Personal', (SELECT user_id FROM Users WHERE username = 'paco')),
-       ('Ahorros', (SELECT user_id FROM Users WHERE username = 'paco'));
+VALUES ('Ahorros', (SELECT user_id FROM Users WHERE username = 'paco'));
 
 INSERT INTO Movements (amount, account_id)
-VALUES (9999, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'admin') AND name = 'Personal')),
-       (-100, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'user') AND name = 'Personal')),
-       (100, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'juan_perez') AND name = 'Personal')),
-       (200, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'paco') AND name = 'Personal')),
+VALUES (9999, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'admin') AND name = 'Default')),
+       (-100, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'user') AND name = 'Default')),
+       (100, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'juan_perez') AND name = 'Default')),
+       (200, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'paco') AND name = 'Default')),
        (3000, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'paco') AND name = 'Ahorros'));
 
 -- Chat is inserted automatically

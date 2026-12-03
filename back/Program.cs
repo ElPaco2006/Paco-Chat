@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Odbc;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,6 +7,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+builder.Services.AddControllers();
+builder.Services.AddSingleton<DatabaseService>();
 
 var app = builder.Build();
 
@@ -16,83 +20,72 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
-app.MapGet("/", () => "Hello World!");
-
-app.MapPost("/authentication", Session.Login.LogIn);
-
-
-app.MapGet("/users", () => "Not Implemented!");
-app.MapGet("/accounts", () => "Not Implemented!");
-app.MapGet("/movements", () => "Not Implemented!");
-app.MapGet("/messages", () => "Not Implemented!");
-
+app.MapControllers();
 app.Run();
-return;
 
-namespace Session
+[ApiController]
+[Route("[controller]")]
+public class AuthenticationController(DatabaseService database) : ControllerBase
 {
-    public static class Login
+    [HttpPost("/login")]
+    public async Task<IResult> Login([FromBody] Credentials credentials)
     {
-        public static IResult LogIn([FromBody] Credentials credentials)
-        {
-            OdbcConnection connection = Database.GetConnection();
-            lock (connection)
-            {
-                using (OdbcCommand cmd = connection.CreateCommand())
-                {
-                    cmd.CommandText = "SELECT * FROM Users WHERE username = ? AND password = ?";
-
-                    cmd.Parameters.AddWithValue("@username", credentials.username);
-                    cmd.Parameters.AddWithValue("@password", credentials.password);
-                    
-                    OdbcDataReader reader = cmd.ExecuteReader();
-                    return reader.Read() ? Results.Ok("Logged In") : Results.Unauthorized();
-                }
-            }
-        }
+        var result = await database.ExecuteScalarAsync(
+            "SELECT user_id FROM Users WHERE username = ? AND password = ?",
+            new OdbcParameter("@username", credentials.Username),
+            new OdbcParameter("@password", credentials.Password)
+        );
+        
+        return result != null ? Results.Ok("Logged In") : Results.Unauthorized();
     }
 
     public class Credentials
     {
-        public string username { get; set; }
-        public string password { get; set; }
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
     }
 }
 
-
-public static class Database
+public class DatabaseService(IConfiguration configuration)
 {
-    private static OdbcConnection _connection = Connect();
-
-    private static OdbcConnection Connect()
+    private readonly string _connectionString = configuration.GetConnectionString("Database") ??
+                                                throw new InvalidOperationException("Missing connection string");
+    
+    public async Task<int> ExecuteAsync(string sql, params OdbcParameter[] parameters)
     {
-        const string connection_string =
-                "DRIVER={PostgreSQL Unicode};" +
-                "DATABASE=paco-store;" +
-                "UID=paco;" +
-                "PWD=elpapu31;" +
-                "SERVER=localhost;" +
-                "PORT=5432;";
-        var  conn = new OdbcConnection(connection_string);
-        conn.Open();
-        
-        return conn;
+        await using var connection = new OdbcConnection(_connectionString);
+        await connection.OpenAsync();
+
+        await using var command = new OdbcCommand(sql, connection);
+
+        command.Parameters.AddRange(parameters);
+
+        return await command.ExecuteNonQueryAsync();
     }
-
-    public static OdbcConnection GetConnection()
+    
+    public async Task<DataTable> ExecuteQueryAsync(string sql, params OdbcParameter[] parameters)
     {
-        return _connection;
-    }
-}
+        await using var connection = new OdbcConnection(_connectionString);
+        await connection.OpenAsync();
 
+        await using var command = new OdbcCommand(sql, connection);
+        command.Parameters.AddRange(parameters);
+        await using var reader = await command.ExecuteReaderAsync();
 
-namespace Model
-{
-    public class User
+        var table = new DataTable();
+        table.Load(reader);
+
+        return table;
+    }    
+    
+    public async Task<object?> ExecuteScalarAsync(string sql, params OdbcParameter[] parameters)
     {
-        public Guid user_id { get; set; }
-        public string username { get; set; }
-        public string password { get; set; }
+        await using var connection = new OdbcConnection(_connectionString);
+        await connection.OpenAsync();
+
+        await using var command = new OdbcCommand(sql, connection);
+        command.Parameters.AddRange(parameters);
+
+        return await command.ExecuteScalarAsync();
     }
 }

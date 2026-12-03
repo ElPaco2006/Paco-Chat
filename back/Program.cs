@@ -1,3 +1,4 @@
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -13,17 +14,28 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
+ 
 app.MapGet("/", () => "Hello World!");
-app.MapGet("/login", () => "Not Implemented!");
+app.MapGet("/login", login);
 app.MapGet("/users", () => "Not Implemented!");
 app.MapGet("/accounts", () => "Not Implemented!");
 app.MapGet("/movements", () => "Not Implemented!");
 app.MapGet("/messages", () => "Not Implemented!");
 
 app.Run();
+return;
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+IResult login()
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    return Results.Ok("Hello World!");
+}
+
+namespace Model
+{
+    public class User
+    {
+        public Guid user_id {get;set;}
+        public string username {get;set;}
+        public string password {get;set;}
+    }    
 }

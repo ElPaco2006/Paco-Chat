@@ -1,4 +1,6 @@
 
+using Microsoft.AspNetCore.Mvc;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -16,7 +18,10 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
  
 app.MapGet("/", () => "Hello World!");
-app.MapGet("/login", login);
+
+app.MapPost("/authentication", Session.Login.LogIn);
+
+
 app.MapGet("/users", () => "Not Implemented!");
 app.MapGet("/accounts", () => "Not Implemented!");
 app.MapGet("/movements", () => "Not Implemented!");
@@ -25,10 +30,24 @@ app.MapGet("/messages", () => "Not Implemented!");
 app.Run();
 return;
 
-IResult login()
+namespace Session
 {
-    return Results.Ok("Hello World!");
+    public static class Login
+    {
+        public static IResult LogIn([FromBody]Credentials credentials)
+        {
+            return Results.Ok("Logged In");
+        }
+    }
+
+    public class Credentials
+    {
+        public string username { get; set; }
+        public string password { get; set; }
+    }
 }
+
+
 
 namespace Model
 {

@@ -3,6 +3,8 @@ using Services;
 using Microsoft.AspNetCore.Mvc;
 using Models.Authentication;
 
+namespace back.PacoStore.Controllers;
+
 [ApiController]
 [Route("[controller]")]
 public class AuthenticationController(DatabaseService database) : ControllerBase

@@ -16,6 +16,13 @@ public class AuthenticationController(DatabaseService database) : ControllerBase
             new OdbcParameter("@password", credentials.Password)
         );
 
-        return result != null ? Results.Ok("Logged In") : Results.Unauthorized();
+        if (result == null)
+            return Results.Unauthorized();
+
+        return Results.Ok(new LoginResponse
+        {
+            Username = credentials.Username,
+            Token = "Pass Token"
+        });
     }
 }

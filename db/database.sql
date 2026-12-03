@@ -1,14 +1,14 @@
 DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;
 GRANT
-ALL
-ON SCHEMA public TO public;
+    ALL
+    ON SCHEMA public TO public;
 
 CREATE TABLE Users
 (
     user_id  UUID PRIMARY KEY DEFAULT uuidv4(),
     username TEXT UNIQUE NOT NULL,
-    password TEXT NOT NULL
+    password TEXT        NOT NULL
 );
 
 CREATE TABLE Accounts
@@ -51,10 +51,35 @@ CREATE TABLE Messages
     FOREIGN KEY (chat_id, user_id) REFERENCES ChatMembers (chat_id, user_id)
 );
 
-CREATE FUNCTION createDefaultAccount()
-    RETURNS TRIGGER AS $$
+CREATE TABLE PassTokens
+(
+    token_id UUID PRIMARY KEY DEFAULT uuidv4(),
+    user_id  UUID REFERENCES Users (user_id),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+
+CREATE FUNCTION logIn(_username TEXT, _password TEXT)
+    RETURNS UUID AS
+$$
 DECLARE
-    chat UUID;
+    _user UUID;
+    pass_token UUID := NULL;
+BEGIN
+    SELECT user_id INTO _user FROM Users WHERE username = _username AND password = _password;
+
+    IF _user IS NULL THEN
+        RETURN NULL;
+    ELSE
+        INSERT INTO PassTokens (user_id) VALUES (_user) RETURNING token_id INTO pass_token;
+        RETURN pass_token;
+    END IF; 
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE FUNCTION createDefaultAccount()
+    RETURNS TRIGGER AS
+$$
 BEGIN
     INSERT INTO Accounts (user_id, name)
     VALUES (NEW.user_id, 'Default');
@@ -62,12 +87,15 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-CREATE TRIGGER triggerCreateDefaultAccount AFTER INSERT ON Users FOR EACH ROW EXECUTE FUNCTION createDefaultAccount();
-
-
+CREATE TRIGGER triggerCreateDefaultAccount
+    AFTER INSERT
+    ON Users
+    FOR EACH ROW
+EXECUTE FUNCTION createDefaultAccount();
 
 CREATE FUNCTION updateAccountBalance()
-    RETURNS TRIGGER AS $$
+    RETURNS TRIGGER AS
+$$
 BEGIN
     IF TG_OP = 'INSERT' THEN
         UPDATE Accounts
@@ -98,12 +126,14 @@ EXECUTE FUNCTION updateAccountBalance();
 
 
 CREATE FUNCTION createAccountChat()
-    RETURNS TRIGGER AS $$
+    RETURNS TRIGGER AS
+$$
 DECLARE
     chat UUID;
 BEGIN
-    INSERT INTO Chats (account_id) VALUES (NEW.account_id)
-                                   RETURNING chat_id into chat;
+    INSERT INTO Chats (account_id)
+    VALUES (NEW.account_id)
+    RETURNING chat_id into chat;
 
     INSERT INTO ChatMembers (chat_id, user_id)
     VALUES (chat, NEW.user_id);
@@ -111,7 +141,11 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-CREATE TRIGGER triggerCreateAccountChat AFTER INSERT ON Accounts FOR EACH ROW EXECUTE FUNCTION createAccountChat();
+CREATE TRIGGER triggerCreateAccountChat
+    AFTER INSERT
+    ON Accounts
+    FOR EACH ROW
+EXECUTE FUNCTION createAccountChat();
 
 INSERT INTO Users (username, password)
 VALUES ('admin', 'admin'),
@@ -123,20 +157,34 @@ INSERT INTO Accounts (name, user_id)
 VALUES ('Ahorros', (SELECT user_id FROM Users WHERE username = 'paco'));
 
 INSERT INTO Movements (amount, account_id)
-VALUES (9999, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'admin') AND name = 'Default')),
-       (-100, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'user') AND name = 'Default')),
-       (100, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'juan_perez') AND name = 'Default')),
-       (200, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'paco') AND name = 'Default')),
-       (3000, (SELECT account_id FROM Accounts WHERE user_id = (SELECT user_id FROM Users WHERE username = 'paco') AND name = 'Ahorros'));
+VALUES (9999, (SELECT account_id
+               FROM Accounts
+               WHERE user_id = (SELECT user_id FROM Users WHERE username = 'admin')
+                 AND name = 'Default')),
+       (-100, (SELECT account_id
+               FROM Accounts
+               WHERE user_id = (SELECT user_id FROM Users WHERE username = 'user')
+                 AND name = 'Default')),
+       (100, (SELECT account_id
+              FROM Accounts
+              WHERE user_id = (SELECT user_id FROM Users WHERE username = 'juan_perez')
+                AND name = 'Default')),
+       (200, (SELECT account_id
+              FROM Accounts
+              WHERE user_id = (SELECT user_id FROM Users WHERE username = 'paco')
+                AND name = 'Default')),
+       (3000, (SELECT account_id
+               FROM Accounts
+               WHERE user_id = (SELECT user_id FROM Users WHERE username = 'paco')
+                 AND name = 'Ahorros'));
 
 -- Chat is inserted automatically
 -- Also default member is added
 
 INSERT INTO Messages (content, user_id, chat_id)
-SELECT
-    'Hello, World!',
-    u.user_id,
-    c.chat_id
+SELECT 'Hello, World!',
+       u.user_id,
+       c.chat_id
 FROM Users u
          JOIN Accounts a ON a.user_id = u.user_id
          JOIN Chats c ON c.account_id = a.account_id

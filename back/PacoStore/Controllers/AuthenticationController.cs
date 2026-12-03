@@ -12,19 +12,19 @@ public class AuthenticationController(DatabaseService database) : ControllerBase
     [HttpPost("/login")]
     public async Task<IResult> Login([FromBody] LoginRequest credentials)
     {
-        var result = await database.ExecuteScalarAsync(
-            "SELECT user_id FROM Users WHERE username = ? AND password = ?",
+        var pass_token = (Guid?)await database.ExecuteScalarAsync(
+            "SELECT logIn(?, ?)",
             new OdbcParameter("@username", credentials.Username),
             new OdbcParameter("@password", credentials.Password)
         );
 
-        if (result == null)
+        if (pass_token == null)
             return Results.Unauthorized();
 
         return Results.Ok(new LoginResponse
         {
             Username = credentials.Username,
-            Token = "Pass Token"
+            Token = (Guid)pass_token
         });
     }
 }

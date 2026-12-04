@@ -8,6 +8,7 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddControllers();
 builder.Services.AddSingleton<DatabaseService>();
+builder.Services.AddSingleton<AuthenticationService>();
 
 var app = builder.Build();
 

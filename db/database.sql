@@ -60,18 +60,18 @@ CREATE TABLE PassTokens
 
 
 CREATE FUNCTION logIn(_username TEXT, _password TEXT)
-    RETURNS UUID AS
+    RETURNS PassTokens AS
 $$
 DECLARE
     _user UUID;
-    pass_token UUID := NULL;
+    pass_token PassTokens := NULL;
 BEGIN
     SELECT user_id INTO _user FROM Users WHERE username = _username AND password = _password;
 
     IF _user IS NULL THEN
         RETURN NULL;
     ELSE
-        INSERT INTO PassTokens (user_id) VALUES (_user) RETURNING token_id INTO pass_token;
+        INSERT INTO PassTokens (user_id) VALUES (_user) RETURNING * INTO pass_token;
         RETURN pass_token;
     END IF; 
 END;
